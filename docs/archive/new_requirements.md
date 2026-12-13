@@ -1,4 +1,4 @@
-> **Archived.** Mid-project requirement update from the client — kept for history. Superseded by `docs/handoff.md` and `docs/progress.md`, which reflect what's actually confirmed and built since (e.g. Tool 1's write target is now resolved, Tool 2's discard codes are confirmed as locutor/noticiero/cancion rather than open-ended "songs or other reasons").
+> **Archived.** Mid-project requirement update from the client — kept for history. Superseded by `docs/handoff.md` and `docs/progress.md`, which reflect what's actually confirmed and built since. Notably: Tool 1's flow was corrected on 2026-10-29 (read `ALTAS_SARA_FP` rows pending processing, set a client-defined status for the fingerprint process; no capturista validation step), and Tool 2 now uses 10 discard codes and a station opt-in rather than open-ended "songs or other reasons".
 
 ## Tool1
 
