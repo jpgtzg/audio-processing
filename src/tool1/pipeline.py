@@ -31,6 +31,11 @@ def _pick_spot(mentions: list[dict]) -> dict | None:
     return max(mentions, key=lambda m: m["end"] - m["start"])
 
 
+# Debug mode writes nothing, so rows stay pending: remember the ones already
+# logged, to avoid transcribing them again every cycle (cleared on restart).
+_debug_seen: set[int] = set()
+
+
 def process_one_alta(alta: dict, total: int, counter: dict, debug: bool) -> None:
     """
     Transcribes one pending alta, finds the spot and its start/end, then updates
@@ -44,6 +49,9 @@ def process_one_alta(alta: dict, total: int, counter: dict, debug: bool) -> None
     label = f"ID_ALTAS_SARA_FP={alta['ID_ALTAS_SARA_FP']}"
 
     try:
+        if debug and alta["ID_ALTAS_SARA_FP"] in _debug_seen:
+            return
+
         wav_path = resolve_wav_path(alta.get("DETALLE"))
         if not os.path.exists(wav_path):
             raise FileNotFoundError(wav_path)
@@ -61,29 +69,45 @@ def process_one_alta(alta: dict, total: int, counter: dict, debug: bool) -> None
         )
         return
 
-    try:
-        if spot is None:
-            # Nothing detected: the row still goes on to the capturistas, untouched.
-            update_alta(alta["ID_ALTAS_SARA_FP"], STATUS_DONE, debug=debug)
-            logger.info(
-                f"[{done}/{total}] {label}: no spot detected, moved to status {STATUS_DONE} unchanged"
-            )
-            return
+    changes = {}
+    if spot is not None:
+        changes = {
+            "inicio_ms": int(spot["start"] * 1000),
+            "duracion_s": max(1, math.ceil(spot["end"] - spot["start"])),
+            "version": (spot["titulo"] or "")[:VERSION_MAX_LENGTH] or None,
+        }
 
-        update_alta(
-            alta["ID_ALTAS_SARA_FP"],
-            STATUS_DONE,
-            inicio_ms=int(spot["start"] * 1000),
-            duracion_s=max(1, math.ceil(spot["end"] - spot["start"])),
-            version=(spot["titulo"] or "")[:VERSION_MAX_LENGTH] or None,
-            debug=debug,
+    if debug:
+        _debug_seen.add(alta["ID_ALTAS_SARA_FP"])
+        spotted = (
+            f"{spot['anunciante']} / {spot['marca']} ({spot['start']:.2f}s-{spot['end']:.2f}s)"
+            if spot
+            else "no spot detected"
         )
         logger.info(
-            f"[{done}/{total}] {label}: {spot['titulo']} ({spot['anunciante']} / {spot['marca']}) "
-            f"({spot['start']:.2f}s-{spot['end']:.2f}s), moved to status {STATUS_DONE}"
+            f"[{done}/{total}] {label}: DEBUG, nothing written. {spotted}. "
+            f"Would set status {STATUS_DONE}; "
+            f"INICIO {alta.get('INICIO')} -> {changes.get('inicio_ms', 'unchanged')}, "
+            f"DURACION {alta.get('DURACION')} -> {changes.get('duracion_s', 'unchanged')}, "
+            f"VERSION {alta.get('VERSION')!r} -> {changes.get('version', 'unchanged')!r}. "
+            f"Transcript: {' '.join(s['text'] for s in segments)}"
         )
+        return
+
+    try:
+        update_alta(alta["ID_ALTAS_SARA_FP"], STATUS_DONE, **changes)
     except Exception as e:  # noqa: BLE001
         logger.error(
-            f"[{done}/{total}] {label}: DB update failed ({format_exception_detail(e)}), left pending",
+            f"[{done}/{total}] {label}: DB write failed ({format_exception_detail(e)}), left pending",
             exc_info=True,
         )
+        return
+
+    outcome = f"moved to status {STATUS_DONE}"
+    if spot is None:
+        logger.info(f"[{done}/{total}] {label}: no spot detected, {outcome} unchanged")
+        return
+    logger.info(
+        f"[{done}/{total}] {label}: {spot['titulo']} ({spot['anunciante']} / {spot['marca']}) "
+        f"({spot['start']:.2f}s-{spot['end']:.2f}s), {outcome}"
+    )

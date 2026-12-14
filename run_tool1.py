@@ -11,7 +11,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--debug",
         action="store_true",
-        help="read and write the test database instead of production",
+        help="read production and only log what would be written",
     )
     args = parser.parse_args()
     run(debug=args.debug)

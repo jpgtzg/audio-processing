@@ -16,7 +16,7 @@ IF OBJECT_ID('dbo.usp_Tool1_UpdateAlta', 'P') IS NOT NULL
     DROP PROCEDURE dbo.usp_Tool1_UpdateAlta;
 GO
 
-CREATE PROCEDURE dbo.usp_Tool2_UpdateAlta
+CREATE PROCEDURE dbo.usp_Tool1_UpdateAlta
     @ID_ALTAS_SARA_FP INT,
     @ID_ESTATUS_ALTA INT,
     @INICIO INT = NULL,

@@ -3,7 +3,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
-from src.db.db import db_test
 from src.tool1.constants import MAX_WORKERS, POLL_INTERVAL_SECONDS, STATUS_PENDING
 from src.tool1.logging_setup import format_exception_detail, logger
 from src.tool1.pipeline import process_one_alta
@@ -17,7 +16,7 @@ def main(debug: bool = False) -> None:
     there is no checkpoint file: rows already moved on are never fetched again,
     and a restart simply picks up whatever is still pending.
     """
-    altas = fetch_pending_altas(STATUS_PENDING, debug=debug)
+    altas = fetch_pending_altas(STATUS_PENDING)
     total = len(altas)
     logger.info(f"status {STATUS_PENDING}: found {total} alta(s) to process")
     if not altas:
@@ -36,15 +35,11 @@ def main(debug: bool = False) -> None:
 def run(debug: bool = False) -> None:
     """
     Service entrypoint: runs main() on a loop. A failed batch is logged and
-    retried next cycle. debug=True (the --debug flag of run_tool1.py) reads and
-    writes the test database instead of production.
+    retried next cycle. debug=True (the --debug flag of run_tool1.py) reads
+    production and only logs what it would write.
     """
     if debug:
-        if db_test is None:
-            raise RuntimeError(
-                "--debug needs the test database -- set TEST_DB_SERVER_URL and TEST_DB_SERVER_DATABASE in .env"
-            )
-        logger.info("DEBUG mode: reading and writing the test database, not production")
+        logger.info("DEBUG mode: reading production, only logging, nothing is written")
 
     while True:
         try:

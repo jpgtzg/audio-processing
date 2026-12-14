@@ -17,12 +17,12 @@ Last updated: 2026-11-24.
 **Flow (confirmed 2026-11-24):** read `ALTAS_SARA_FP` rows at status 14 (pendiente de validación, created for stations opted in to transcription), find the advertiser and the mention's start/end, update the row and set status 4 for the capturistas. Architecture in `docs/handoff.md`, "Tool 1 — architecture".
 
 ### Done
-- `src/tool1/` package (DB loop, thread pool, polling service, `--debug` against the test DB, file logging), stored procedures in `sql/tool1/`, `tool1.exe` back in the CI build.
+- `src/tool1/` package (DB loop, thread pool, polling service, a log-only `--debug`, file logging), stored procedures in `sql/tool1/`, `tool1.exe` back in the CI build.
 - Earlier work: Whisper truncation fix, LLM extraction, untrimmed-clip decision.
 
 ### Next (in order)
 1. **Deploy the two procedures** in `sql/tool1/` on the test DB (then production) and `GRANT EXECUTE` to the Tool 1 login.
-2. **Run `run_tool1.py --debug`** against test-DB rows at status 14; check by ear that the start/end and advertiser are right.
+2. **Run `run_tool1.py --debug`** (reads production, only logs); check by ear that the start/end and advertiser are right.
 3. **Confirm with the client** which `ALTAS_SARA_FP` columns should receive the start/end and the title (current assumption: `INICIO`/`DURACION`/`VERSION`; `INICIO` is part of the primary key).
 4. **Confirm wav access** from SaraAlt (the `\\SARA<n>\AltasFP\wavs\...` path in `DETALLE`, or `TOOL1_WAV_DIR`) and whether the cropped wavs isolate one station's channel (Tool 2 needed a stereo fix).
 5. **Failure policy:** failed rows stay at 14 and are retried every cycle; decide if a permanently failing row needs a cap or an error status.
