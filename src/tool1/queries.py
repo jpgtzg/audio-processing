@@ -1,44 +1,26 @@
 from sqlalchemy import text
 
 from src.db.db import db_test, engine
-from src.db.settings import settings
 
 
-def uses_test_db() -> bool:
-    """
-    Tool 1 reads AND writes the test database whenever TEST_DB_* is configured,
-    so production cannot be touched by accident. A half-filled TEST_DB_* setup
-    raises instead of silently falling back to production.
-    """
-    if db_test is not None:
-        return True
-    if any(
-        (
-            settings.TEST_DB_SERVER_URL,
-            settings.TEST_DB_SERVER_PORT,
-            settings.TEST_DB_SERVER_DATABASE,
-            settings.TEST_DB_LOGIN,
-            settings.TEST_DB_PASSWORD,
-        )
-    ):
+def _engine(debug: bool):
+    """Debug mode reads AND writes the test database; otherwise production."""
+    if not debug:
+        return engine
+    if db_test is None:
         raise RuntimeError(
-            "TEST_DB_* is only partly configured -- set both TEST_DB_SERVER_URL and "
-            "TEST_DB_SERVER_DATABASE, or remove every TEST_DB_* line to use production"
+            "--debug needs the test database -- set TEST_DB_SERVER_URL and TEST_DB_SERVER_DATABASE in .env"
         )
-    return False
+    return db_test
 
 
-def _engine():
-    return db_test if uses_test_db() else engine
-
-
-def fetch_pending_altas(id_estatus: int) -> list[dict]:
+def fetch_pending_altas(id_estatus: int, debug: bool = False) -> list[dict]:
     """
     Runs dbo.usp_Tool1_FetchPendingAltas to get the
     ALTAS_SARA_FP rows at id_estatus (14, pendiente de validación). Oldest first.
     """
     query = text("EXEC dbo.usp_Tool1_FetchPendingAltas @IdEstatus = :id_estatus")
-    with _engine().connect() as conn:
+    with _engine(debug).connect() as conn:
         rows = conn.execute(query, {"id_estatus": id_estatus}).mappings().all()
     return [dict(row) for row in rows]
 
@@ -49,6 +31,7 @@ def update_alta(
     inicio_ms: int | None = None,
     duracion_s: int | None = None,
     version: str | None = None,
+    debug: bool = False,
 ) -> None:
     """
     Runs dbo.usp_Tool1_UpdateAlta: sets the new status and, when given, the
@@ -64,7 +47,7 @@ def update_alta(
             @INICIO = :inicio, @DURACION = :duracion, @VERSION = :version
         """
     )
-    with _engine().connect() as conn:
+    with _engine(debug).connect() as conn:
         conn.execute(
             query,
             {
