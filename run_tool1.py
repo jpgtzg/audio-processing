@@ -11,7 +11,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--debug",
         action="store_true",
-        help="read production and only log what would be written",
+        help="only log what would be written; change nothing",
     )
     args = parser.parse_args()
     run(debug=args.debug)

@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from src.tool1.constants import MAX_WORKERS, POLL_INTERVAL_SECONDS, STATUS_PENDING
 from src.tool1.logging_setup import format_exception_detail, logger
 from src.tool1.pipeline import process_one_alta
-from src.tool1.queries import fetch_pending_altas
+from src.tool1.queries import fetch_pending_altas, uses_test_db
 
 
 def main(debug: bool = False) -> None:
@@ -35,11 +35,13 @@ def main(debug: bool = False) -> None:
 def run(debug: bool = False) -> None:
     """
     Service entrypoint: runs main() on a loop. A failed batch is logged and
-    retried next cycle. debug=True (the --debug flag of run_tool1.py) reads
-    production and only logs what it would write.
+    retried next cycle. The target is the test database when TEST_DB_* is set,
+    production otherwise. debug=True (the --debug flag of run_tool1.py) only
+    logs what it would write.
     """
-    if debug:
-        logger.info("DEBUG mode: reading production, only logging, nothing is written")
+    target = "TEST database" if uses_test_db() else "PRODUCTION database"
+    mode = "DEBUG, nothing is written" if debug else "rows will be UPDATED"
+    logger.info(f"Tool 1 on the {target} ({mode})")
 
     while True:
         try:

@@ -1,6 +1,7 @@
 import math
 import ntpath
 import os
+import re
 
 from src.audio import transcribe_timestamped_segments
 from src.extraction import extract_brand_mentions
@@ -11,16 +12,18 @@ from src.tool1.queries import update_alta
 
 def resolve_wav_path(detalle: str | None) -> str:
     """
-    ALTAS_SARA_FP.DETALLE embeds the wav's original UNC path, e.g.
-    \\\\SARA22\\AltasFP\\wavs\\XHWK_02-08-2026_103021_31.wav. With TOOL1_WAV_DIR
-    set, only its filename is kept and joined to that folder.
+    ALTAS_SARA_FP.DETALLE is a log sentence with the wav's UNC path in brackets:
+    "Se subio el wav [\\\\SARA2\\AltasFP\\wavs\\XHFTI_01-09-2026_234005_5.wav] a la BD
+    de FP's de Altas". A bare path is accepted too. With TOOL1_WAV_DIR set, only
+    the filename is kept and joined to that folder.
     """
     if not detalle or not detalle.strip():
         raise FileNotFoundError("row has no DETALLE, so no wav path")
-    detalle = detalle.strip()
+    bracketed = re.search(r"\[([^\]]+)\]", detalle)
+    path = (bracketed.group(1) if bracketed else detalle).strip()
     if WAV_DIR:
-        return os.path.join(WAV_DIR, ntpath.basename(detalle))
-    return detalle
+        return os.path.join(WAV_DIR, ntpath.basename(path))
+    return path
 
 
 def _pick_spot(mentions: list[dict]) -> dict | None:
